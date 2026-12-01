@@ -10,7 +10,7 @@ export const SERVER_NAME = pkg.name;
 export const SERVER_VERSION = pkg.version;
 
 export const SR_API_BASE = 'https://api.sr.se/api/v2';
-export const SR_API_DOCS = 'https://api.sr.se/api/documentation/v2/';
+export const SR_API_DOCS = 'https://api.sr.se/api/documentation/v2/index.html';
 
 /** Query parameters sent with every request (callers can override them). */
 export const DEFAULT_PARAMS = {

@@ -19,7 +19,7 @@
 
 Låt din AI-assistent svara på frågor om Sveriges Radio: vad som sänds just nu, tablåer, program och poddar, vilken låt som spelas, senaste nyheterna och trafikläget.
 
-Det här är en **MCP-server** – ett litet tilläggsprogram som ger assistenten tillgång till [Sveriges Radios öppna API](https://api.sr.se/api/documentation/v2/). Du installerar den en gång, sedan frågar du som vanligt:
+Det här är en **MCP-server** – ett litet tilläggsprogram som ger assistenten tillgång till [Sveriges Radios öppna API](https://api.sr.se/api/documentation/v2/index.html). Du installerar den en gång, sedan frågar du som vanligt:
 
 > _"Vad sänds på P1 just nu?"_ · _"Vilken låt spelades nyss på P3?"_ · _"Hur är trafikläget i Göteborg?"_
 
@@ -589,6 +589,6 @@ Fullständig lista finns i [ändringsloggen](CHANGELOG.md).
 
 [MIT](LICENSE) © Isak Skogstad. Projektet är fristående från Sveriges Radio. Data och ljud tillhör Sveriges Radio och omfattas av [API-villkoren](https://www.sverigesradio.se/artikel/api-villkor).
 
-- [Dokumentation för SR:s API](https://api.sr.se/api/documentation/v2/)
+- [Dokumentation för SR:s API](https://api.sr.se/api/documentation/v2/index.html)
 - [Model Context Protocol](https://modelcontextprotocol.io)
 - [Ändringslogg](CHANGELOG.md)

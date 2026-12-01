@@ -7,7 +7,7 @@
 
 [Svenska](README.md)
 
-An MCP server for [Sveriges Radio's open API](https://api.sr.se/api/documentation/v2/) (Swedish public radio). Connect it to your AI assistant and ask about programs, podcasts, live broadcasts, schedules, playlists, news and traffic. No API key required.
+An MCP server for [Sveriges Radio's open API](https://api.sr.se/api/documentation/v2/index.html) (Swedish public radio). Connect it to your AI assistant and ask about programs, podcasts, live broadcasts, schedules, playlists, news and traffic. No API key required.
 
 The SR API is no longer actively developed by Sveriges Radio but is still in operation. Tool descriptions and most data are in Swedish.
 
@@ -220,6 +220,6 @@ Every tool has been verified against the live SR API: program search now covers 
 
 [MIT](LICENSE) © Isak Skogstad. This project is independent of Sveriges Radio. Data and audio belong to Sveriges Radio and are subject to the [API terms](https://www.sverigesradio.se/artikel/api-villkor).
 
-- [SR API documentation](https://api.sr.se/api/documentation/v2/)
+- [SR API documentation](https://api.sr.se/api/documentation/v2/index.html)
 - [Model Context Protocol](https://modelcontextprotocol.io)
 - [Changelog](CHANGELOG.md)
