@@ -512,14 +512,38 @@ claude mcp add --transport http sveriges-radio https://din-domän/mcp --header "
 codex mcp add sveriges-radio --url https://din-domän/mcp --bearer-token-env-var SR_MCP_TOKEN
 ```
 
-| Variabel         | Standard    | Beskrivning                                      |
-| ---------------- | ----------- | ------------------------------------------------ |
-| `PORT`           | `3000`      | Port                                             |
-| `HOST`           | `127.0.0.1` | Nätverksgränssnitt (`0.0.0.0` vid driftsättning) |
-| `MCP_AUTH_TOKEN` | –           | Kräv `Authorization: Bearer <token>`             |
-| `ALLOWED_HOSTS`  | –           | Tillåtna `Host`-huvuden, kommaseparerade         |
+| Variabel                | Standard    | Beskrivning                                                    |
+| ----------------------- | ----------- | -------------------------------------------------------------- |
+| `PORT`                  | `3000`      | Port                                                           |
+| `HOST`                  | `127.0.0.1` | Nätverksgränssnitt (`0.0.0.0` vid driftsättning)               |
+| `MCP_AUTH_TOKEN`        | –           | Kräv `Authorization: Bearer <token>`                           |
+| `ALLOWED_HOSTS`         | –           | Tillåtna `Host`-huvuden, kommaseparerade                       |
+| `RATE_LIMIT_PER_MINUTE` | `0`         | Max antal MCP-anrop per IP-adress och minut (`0` = obegränsat) |
+| `TRUST_PROXY`           | `0`         | Antal omvända proxyer framför servern (`1` hos t.ex. Render)   |
 
 Utan `MCP_AUTH_TOKEN` är servern öppen för alla som når adressen. Den exponerar bara publik data, men en hemlighet skyddar mot missbruk av din instans.
+
+### Driftsätt på Render (gratisnivå)
+
+Repot innehåller en färdig [`render.yaml`](render.yaml), så att du kan starta en egen publik instans med några klick:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/isakskogstad/Sveriges.Radio-MCP)
+
+1. Klicka på knappen och logga in på Render.
+2. Godkänn förslaget – tjänsten skapas på gratisnivån i Frankfurt.
+3. När bygget är klart får tjänsten en adress i stil med `https://sveriges-radio-mcp.onrender.com`. MCP-adressen är den adressen följd av `/mcp`.
+
+Instansen är öppen utan inloggning (det krävs för att webbklienter som Claude och ChatGPT ska kunna ansluta utan OAuth) men begränsad till 60 anrop per minut och IP-adress.
+
+Bra att veta om gratisnivån: tjänsten somnar efter 15 minuter utan trafik, och första anropet därefter tar ungefär en minut.
+
+### Anslut från Claude och ChatGPT på webben
+
+Webbklienter kan inte starta lokala program, så de behöver en HTTP-adress som den ovan.
+
+- **Claude (claude.ai och Claude Desktop):** lägg till en anpassad connector under inställningarna för connectors och ange MCP-adressen.
+- **ChatGPT:** lägg till servern som en egen connector/app under inställningarna (kräver utvecklarläge) och ange MCP-adressen, utan autentisering.
+- **Claude Code / Codex:** `claude mcp add --transport http sveriges-radio https://din-tjänst.onrender.com/mcp` respektive `codex mcp add sveriges-radio --url https://din-tjänst.onrender.com/mcp`.
 
 ---
 

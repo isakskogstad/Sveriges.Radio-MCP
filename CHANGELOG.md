@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `render.yaml` blueprint and a "Deploy to Render" button for running a public instance on Render's free plan.
+- HTTP server: optional per-IP rate limiting (`RATE_LIMIT_PER_MINUTE`), `TRUST_PROXY` for running behind a reverse proxy, and an informational `GET /` response.
+
 ## [2.0.0] - 2026-12-01
 
 A full overhaul to make the server correct and current. Every tool is verified against the live SR API.

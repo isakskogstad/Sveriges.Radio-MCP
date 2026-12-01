@@ -155,14 +155,16 @@ npx @modelcontextprotocol/inspector npx -y github:isakskogstad/Sveriges.Radio-MC
 
 Set them when adding the server, for example `claude mcp add --scope user -e SR_FULL_RESPONSES=true sveriges-radio -- npx …` or `codex mcp add sveriges-radio --env SR_FULL_RESPONSES=true -- npx …`.
 
-| Variable            | Default     | Description                                              |
-| ------------------- | ----------- | -------------------------------------------------------- |
-| `SR_API_TIMEOUT_MS` | `10000`     | Timeout per SR API request (ms)                          |
-| `SR_FULL_RESPONSES` | `false`     | `true` keeps image URLs etc. in responses                |
-| `PORT`              | `3000`      | HTTP mode only: port                                     |
-| `HOST`              | `127.0.0.1` | HTTP mode only: interface (`0.0.0.0` when deploying)     |
-| `MCP_AUTH_TOKEN`    | –           | HTTP mode only: require `Authorization: Bearer <token>`  |
-| `ALLOWED_HOSTS`     | –           | HTTP mode only: accepted `Host` headers, comma-separated |
+| Variable                | Default     | Description                                                                           |
+| ----------------------- | ----------- | ------------------------------------------------------------------------------------- |
+| `SR_API_TIMEOUT_MS`     | `10000`     | Timeout per SR API request (ms)                                                       |
+| `SR_FULL_RESPONSES`     | `false`     | `true` keeps image URLs etc. in responses                                             |
+| `PORT`                  | `3000`      | HTTP mode only: port                                                                  |
+| `HOST`                  | `127.0.0.1` | HTTP mode only: interface (`0.0.0.0` when deploying)                                  |
+| `MCP_AUTH_TOKEN`        | –           | HTTP mode only: require `Authorization: Bearer <token>`                               |
+| `ALLOWED_HOSTS`         | –           | HTTP mode only: accepted `Host` headers, comma-separated                              |
+| `RATE_LIMIT_PER_MINUTE` | `0`         | HTTP mode only: max MCP requests per IP and minute (`0` = unlimited)                  |
+| `TRUST_PROXY`           | `0`         | HTTP mode only: number of reverse proxies in front of the server (`1` on e.g. Render) |
 
 ## Self-hosting over HTTP
 
@@ -188,6 +190,16 @@ codex mcp add sveriges-radio --url https://your-domain/mcp --bearer-token-env-va
 ```
 
 Without `MCP_AUTH_TOKEN` the server is open to anyone who can reach it. It only exposes public data, but a secret protects your instance from abuse.
+
+### Deploy to Render (free plan)
+
+The repository includes a [`render.yaml`](render.yaml) blueprint:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/isakskogstad/Sveriges.Radio-MCP)
+
+The service is created on the free plan in Frankfurt and gets an address such as `https://sveriges-radio-mcp.onrender.com`; the MCP endpoint is that address followed by `/mcp`. The instance is open without login (required for web clients such as Claude and ChatGPT to connect without OAuth) but limited to 60 requests per minute and IP address. On the free plan the service sleeps after 15 minutes without traffic, and the first request after that takes about a minute.
+
+Web clients cannot launch local programs, so they need an HTTP address like this one. In Claude (claude.ai and Claude Desktop), add a custom connector in the connector settings; in ChatGPT, add the server as a custom connector/app in settings (requires developer mode), without authentication.
 
 ## Development
 
