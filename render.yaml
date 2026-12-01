@@ -1,0 +1,21 @@
+# Render Blueprint: runs the Sveriges Radio MCP server as a public HTTP service.
+# Deploy with https://render.com/deploy?repo=https://github.com/isakskogstad/Sveriges.Radio-MCP
+services:
+  - type: web
+    name: sveriges-radio-mcp
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:http
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: 1
+      - key: RATE_LIMIT_PER_MINUTE
+        value: 60
