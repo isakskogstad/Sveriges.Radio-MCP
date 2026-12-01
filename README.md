@@ -24,14 +24,38 @@ Det här är en **MCP-server** – ett litet tilläggsprogram som ger assistente
 > _"Vad sänds på P1 just nu?"_ · _"Vilken låt spelades nyss på P3?"_ · _"Hur är trafikläget i Göteborg?"_
 
 - **Gratis och utan konto** – ingen API-nyckel behövs.
-- **Körs på din egen dator** – assistenten startar servern själv när den behövs.
+- **Två sätt att ansluta** – en publik server utan installation, eller lokalt på din egen dator.
 - **Läser bara** – servern hämtar publik information och kan inte ändra något.
 
-**Innehåll:** [Innan du börjar](#innan-du-börjar) · [Claude Code](#kom-igång-med-claude-code) · [Codex](#kom-igång-med-codex) · [Andra klienter](#andra-klienter) · [Vad kan jag fråga om?](#vad-kan-jag-fråga-om) · [Alla verktyg](#alla-verktyg) · [Felsökning](#felsökning) · [Nytt i version 2](#nytt-i-version-2)
+**Innehåll:** [Publik server](#snabbast-anslut-till-den-publika-servern) · [Lokal installation](#innan-du-börjar-lokal-installation) · [Claude Code](#kom-igång-med-claude-code) · [Codex](#kom-igång-med-codex) · [Andra klienter](#andra-klienter) · [Vad kan jag fråga om?](#vad-kan-jag-fråga-om) · [Alla verktyg](#alla-verktyg) · [Felsökning](#felsökning) · [Nytt i version 2](#nytt-i-version-2)
 
 ---
 
-## Innan du börjar
+## Snabbast: anslut till den publika servern
+
+Vill du inte installera något finns en publik instans du kan ansluta till direkt:
+
+```text
+https://sveriges-radio-mcp.onrender.com/mcp
+```
+
+Ingen inloggning eller nyckel behövs.
+
+| Klient                          | Så ansluter du                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Claude Code**                 | `claude mcp add --transport http --scope user sveriges-radio https://sveriges-radio-mcp.onrender.com/mcp` |
+| **Codex**                       | `codex mcp add sveriges-radio --url https://sveriges-radio-mcp.onrender.com/mcp`                          |
+| **Claude (webb och skrivbord)** | Lägg till en anpassad connector i inställningarna för connectors och klistra in adressen                  |
+| **ChatGPT**                     | Lägg till en egen connector/app i inställningarna (kräver utvecklarläge), utan autentisering              |
+
+Bra att veta:
+
+- Servern körs på en gratisnivå och **somnar efter 15 minuter utan trafik**. Första anropet därefter kan ta upp till en minut – försök igen om det första misslyckas.
+- Den är begränsad till 60 anrop per minut och IP-adress och drivs utan garantier. Använder du servern mycket är den lokala installationen nedan snabbare och stabilare.
+
+---
+
+## Innan du börjar (lokal installation)
 
 Du behöver **Node.js 22 eller senare**. Kontrollera i terminalen:
 
@@ -491,7 +515,7 @@ npx @modelcontextprotocol/inspector npx -y github:isakskogstad/Sveriges.Radio-MC
 
 ## Egen server över HTTP
 
-Vill du nå servern från flera datorer eller från en webbaserad klient kan du köra den som en HTTP-tjänst (Streamable HTTP, tillståndslös). Det finns ingen publik instans – du driftar den själv.
+Vill du nå servern från flera datorer eller från en webbaserad klient kan du köra den som en HTTP-tjänst (Streamable HTTP, tillståndslös). Du kan också drifta en egen instans i stället för den publika.
 
 ```bash
 npm install

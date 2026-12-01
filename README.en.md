@@ -11,7 +11,24 @@ An MCP server for [Sveriges Radio's open API](https://api.sr.se/api/documentatio
 
 The SR API is no longer actively developed by Sveriges Radio but is still in operation. Tool descriptions and most data are in Swedish.
 
-## Before you start
+## Fastest: connect to the public server
+
+If you do not want to install anything, there is a public instance:
+
+```text
+https://sveriges-radio-mcp.onrender.com/mcp
+```
+
+No login or key is needed.
+
+- **Claude Code:** `claude mcp add --transport http --scope user sveriges-radio https://sveriges-radio-mcp.onrender.com/mcp`
+- **Codex:** `codex mcp add sveriges-radio --url https://sveriges-radio-mcp.onrender.com/mcp`
+- **Claude (web and desktop):** add a custom connector in the connector settings and paste the address.
+- **ChatGPT:** add a custom connector/app in settings (requires developer mode), without authentication.
+
+The server runs on a free plan and **sleeps after 15 minutes without traffic**; the first request after that can take up to a minute. It is limited to 60 requests per minute and IP address and comes with no guarantees. For heavy use, the local installation below is faster and more reliable.
+
+## Before you start (local installation)
 
 You need **Node.js 22 or later**. Check with `node --version`; if it is older or missing, install the current LTS from [nodejs.org](https://nodejs.org).
 
@@ -168,7 +185,7 @@ Set them when adding the server, for example `claude mcp add --scope user -e SR_
 
 ## Self-hosting over HTTP
 
-To reach the server from several machines or from a web-based client, run it as an HTTP service (Streamable HTTP, stateless). There is no public instance; you host it yourself.
+To reach the server from several machines or from a web-based client, run it as an HTTP service (Streamable HTTP, stateless). You can also host your own instance instead of using the public one.
 
 ```bash
 npm install
