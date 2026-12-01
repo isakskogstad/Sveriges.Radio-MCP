@@ -1,287 +1,158 @@
 /**
- * Episode Tools - Sveriges Radio MCP Server
- * 5 tools for accessing radio episodes and podcasts
+ * Episode tools: list, search, fetch and groups
  */
 
 import { z } from 'zod';
+import { rankByRelevance } from '../lib/search.js';
 import { srClient } from '../lib/sr-client.js';
-import type { PaginatedResponse, SREpisode } from '../types/sr-api.js';
+import { audioQuality, date, defineTool, page, programId, size } from '../lib/tool-utils.js';
 
-// Schemas
-const ListEpisodesSchema = z.object({
-  programId: z.number().describe('Program-ID'),
-  fromDate: z.string().optional().describe('Från datum (YYYY-MM-DD)'),
-  toDate: z.string().optional().describe('Till datum (YYYY-MM-DD)'),
-  audioQuality: z.enum(['low', 'normal', 'hi']).optional().describe('Ljudkvalitet'),
-  page: z.number().min(1).optional(),
-  size: z.number().min(1).max(100).optional(),
-  format: z.enum(['xml', 'json']).optional().describe('Svarsformat (default: json)'),
-});
+const SCAN_PAGE_SIZE = 500;
+const episodeId = z.number().int().describe('Avsnitts-ID (från list_episodes eller search_episodes)');
 
-const SearchEpisodesSchema = z.object({
-  query: z.string().describe('Sökterm'),
-  channelId: z.number().optional().describe('Filtrera på kanal'),
-  programId: z.number().optional().describe('Filtrera på program'),
-  page: z.number().min(1).optional(),
-  size: z.number().min(1).max(100).optional(),
-  format: z.enum(['xml', 'json']).optional().describe('Svarsformat (default: json)'),
-});
-
-const GetEpisodeSchema = z.object({
-  episodeId: z.number().describe('Avsnitt-ID'),
-  audioQuality: z.enum(['low', 'normal', 'hi']).optional().describe('Ljudkvalitet'),
-  format: z.enum(['xml', 'json']).optional().describe('Svarsformat (default: json)'),
-});
-
-const GetEpisodesBatchSchema = z.object({
-  episodeIds: z.string().describe('Kommaseparerade avsnitt-ID (t.ex. "123,456,789")'),
-  audioQuality: z.enum(['low', 'normal', 'hi']).optional(),
-  format: z.enum(['xml', 'json']).optional().describe('Svarsformat (default: json)'),
-});
-
-const GetLatestEpisodeSchema = z.object({
-  programId: z.number().describe('Program-ID'),
-  audioQuality: z.enum(['low', 'normal', 'hi']).optional(),
-  format: z.enum(['xml', 'json']).optional().describe('Svarsformat (default: json)'),
-});
-
-// Tool handlers
-export async function listEpisodes(params: z.infer<typeof ListEpisodesSchema>) {
-  const { programId, fromDate, toDate, audioQuality, page, size, format } = params;
-
-  const queryParams: any = {
-    programid: programId,
-    page,
-    size,
-  };
-
-  if (fromDate) queryParams.fromdate = fromDate;
-  if (toDate) queryParams.todate = toDate;
-  if (audioQuality) queryParams.audioquality = audioQuality;
-  if (format) queryParams.format = format;
-
-  const response = await srClient.fetch<PaginatedResponse<SREpisode>>('episodes/index', queryParams);
-
-  return {
-    episodes: (response as any).episodes || [],
-    pagination: response.pagination,
-  };
-}
-
-export async function searchEpisodes(params: z.infer<typeof SearchEpisodesSchema>) {
-  const { query, channelId, programId, page, size, format } = params;
-
-  const queryParams: any = {
-    query,
-    page,
-    size,
-  };
-
-  if (channelId) queryParams.channelid = channelId;
-  if (programId) queryParams.programid = programId;
-  if (format) queryParams.format = format;
-
-  const response = await srClient.fetch<PaginatedResponse<SREpisode>>('episodes/search', queryParams);
-
-  return {
-    episodes: (response as any).episodes || [],
-    pagination: response.pagination,
-  };
-}
-
-export async function getEpisode(params: z.infer<typeof GetEpisodeSchema>) {
-  const { episodeId, audioQuality, format } = params;
-
-  const queryParams: any = { id: episodeId };
-  if (audioQuality) queryParams.audioquality = audioQuality;
-  if (format) queryParams.format = format;
-
-  const response = await srClient.fetch<any>('episodes/get', queryParams);
-
-  return {
-    episode: response.episode || response,
-  };
-}
-
-export async function getEpisodesBatch(params: z.infer<typeof GetEpisodesBatchSchema>) {
-  const { episodeIds, audioQuality, format } = params;
-
-  const queryParams: any = { ids: episodeIds };
-  if (audioQuality) queryParams.audioquality = audioQuality;
-  if (format) queryParams.format = format;
-
-  const response = await srClient.fetch<PaginatedResponse<SREpisode>>('episodes/getlist', queryParams);
-
-  return {
-    episodes: (response as any).episodes || [],
-  };
-}
-
-export async function getLatestEpisode(params: z.infer<typeof GetLatestEpisodeSchema>) {
-  const { programId, audioQuality, format } = params;
-
-  const queryParams: any = { programid: programId };
-  if (audioQuality) queryParams.audioquality = audioQuality;
-  if (format) queryParams.format = format;
-
-  const response = await srClient.fetch<any>('episodes/getlatest', queryParams);
-
-  return {
-    episode: response.episode || response,
-  };
-}
-
-// Export tool definitions
 export const episodeTools = [
-  {
+  defineTool({
     name: 'list_episodes',
-    description: 'Lista alla avsnitt för ett radioprogram. Kan filtrera på datumintervall och välja ljudkvalitet.',
-    schema: ListEpisodesSchema,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        programId: {
-          type: 'number',
-          description: 'Program-ID',
-        },
-        fromDate: {
-          type: 'string',
-          description: 'Från datum (YYYY-MM-DD)',
-        },
-        toDate: {
-          type: 'string',
-          description: 'Till datum (YYYY-MM-DD)',
-        },
-        audioQuality: {
-          type: 'string',
-          enum: ['low', 'normal', 'hi'],
-          description: 'Ljudkvalitet (default: hi)',
-        },
-        page: {
-          type: 'number',
-        },
-        size: {
-          type: 'number',
-        },
-        format: {
-          type: 'string',
-          enum: ['xml', 'json'],
-          description: 'Svarsformat (default: json)',
-        },
-      },
-      required: ['programId'],
+    title: 'Lista avsnitt',
+    description:
+      'Lista avsnitt för ett program, nyast först, med beskrivning och ljudlänkar. Kan avgränsas till ett datumintervall.',
+    schema: z.object({
+      programId,
+      fromDate: date.optional().describe('Från och med datum (YYYY-MM-DD)'),
+      toDate: date.optional().describe('Till datum (YYYY-MM-DD)'),
+      audioQuality,
+      page,
+      size,
+    }),
+    handler: async ({ programId, fromDate, toDate, audioQuality, page, size }) => {
+      const response = await srClient.fetch('episodes/index', {
+        programid: programId,
+        fromdate: fromDate,
+        todate: toDate,
+        audioquality: audioQuality,
+        page,
+        size,
+      });
+      return { episodes: response.episodes ?? [], pagination: response.pagination };
     },
-    handler: listEpisodes,
-  },
-  {
+  }),
+
+  defineTool({
     name: 'search_episodes',
-    description: 'Fulltextsök i avsnitt från Sveriges Radio. Sök i titlar, beskrivningar och innehåll.',
-    schema: SearchEpisodesSchema,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: {
-          type: 'string',
-          description: 'Sökterm',
-        },
-        channelId: {
-          type: 'number',
-          description: 'Filtrera på kanal-ID',
-        },
-        programId: {
-          type: 'number',
-          description: 'Filtrera på program-ID',
-        },
-        page: {
-          type: 'number',
-        },
-        size: {
-          type: 'number',
-        },
-        format: {
-          type: 'string',
-          enum: ['xml', 'json'],
-          description: 'Svarsformat (default: json)',
-        },
-      },
-      required: ['query'],
+    title: 'Sök avsnitt i ett program',
+    description:
+      'Sök bland ett programs avsnitt efter ord i titel och beskrivning. Sveriges Radio har stängt sitt globala avsnittssök, så sökningen görs inom ett program i taget: hitta först programmet med search_programs. De senaste avsnitten (maxScan stycken) söks igenom; avgränsa med fromDate/toDate för att söka i äldre material.',
+    schema: z.object({
+      programId,
+      query: z.string().min(1).describe('Sökord (alla ord måste finnas i titel eller beskrivning)'),
+      fromDate: date.optional().describe('Sök bara avsnitt från och med detta datum (YYYY-MM-DD)'),
+      toDate: date.optional().describe('Sök bara avsnitt till detta datum (YYYY-MM-DD)'),
+      maxScan: z
+        .number()
+        .int()
+        .min(1)
+        .max(3000)
+        .optional()
+        .describe('Hur många av de senaste avsnitten som söks igenom (default: 500)'),
+      audioQuality,
+      size,
+    }),
+    handler: async ({ programId, query, fromDate, toDate, maxScan = 500, audioQuality, size = 10 }) => {
+      const scanned: any[] = [];
+      let totalEpisodes = 0;
+
+      for (let page = 1; scanned.length < maxScan; page++) {
+        const response = await srClient.fetch('episodes/index', {
+          programid: programId,
+          fromdate: fromDate,
+          todate: toDate,
+          audioquality: audioQuality,
+          page,
+          size: Math.min(SCAN_PAGE_SIZE, maxScan - scanned.length),
+        });
+        const episodes: any[] = response.episodes ?? [];
+        scanned.push(...episodes);
+        totalEpisodes = response.pagination?.totalhits ?? scanned.length;
+        if (episodes.length === 0 || page >= (response.pagination?.totalpages ?? 1)) break;
+      }
+
+      const matches = rankByRelevance(
+        scanned,
+        query,
+        (episode) => episode.title,
+        (episode) => episode.description
+      );
+
+      return {
+        episodes: matches.slice(0, size),
+        totalMatches: matches.length,
+        scannedEpisodes: scanned.length,
+        totalEpisodes,
+        note:
+          scanned.length < totalEpisodes
+            ? `Endast de ${scanned.length} senaste av ${totalEpisodes} avsnitt söktes igenom. Öka maxScan eller använd fromDate/toDate för att söka i äldre avsnitt.`
+            : undefined,
+      };
     },
-    handler: searchEpisodes,
-  },
-  {
+  }),
+
+  defineTool({
     name: 'get_episode',
-    description: 'Hämta ett specifikt avsnitt med fullständig information inklusive ljudfiler för streaming och nedladdning.',
-    schema: GetEpisodeSchema,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        episodeId: {
-          type: 'number',
-          description: 'Avsnitt-ID',
-        },
-        audioQuality: {
-          type: 'string',
-          enum: ['low', 'normal', 'hi'],
-          description: 'Ljudkvalitet',
-        },
-        format: {
-          type: 'string',
-          enum: ['xml', 'json'],
-          description: 'Svarsformat (default: json)',
-        },
-      },
-      required: ['episodeId'],
+    title: 'Hämta avsnitt',
+    description:
+      'Hämta ett avsnitt med fullständig information: beskrivning, publiceringsdatum och ljudfiler för lyssning (listenpodfile), nedladdning (downloadpodfile) och hel sändning (broadcast).',
+    schema: z.object({ episodeId, audioQuality }),
+    handler: async ({ episodeId, audioQuality }) => {
+      const response = await srClient.fetch('episodes/get', { id: episodeId, audioquality: audioQuality });
+      return { episode: response.episode };
     },
-    handler: getEpisode,
-  },
-  {
+  }),
+
+  defineTool({
     name: 'get_episodes_batch',
-    description: 'Hämta flera avsnitt samtidigt i ett anrop (effektivt för att hämta flera episoder).',
-    schema: GetEpisodesBatchSchema,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        episodeIds: {
-          type: 'string',
-          description: 'Kommaseparerade avsnitt-ID, t.ex. "12345,67890,11111"',
-        },
-        audioQuality: {
-          type: 'string',
-          enum: ['low', 'normal', 'hi'],
-        },
-        format: {
-          type: 'string',
-          enum: ['xml', 'json'],
-          description: 'Svarsformat (default: json)',
-        },
-      },
-      required: ['episodeIds'],
+    title: 'Hämta flera avsnitt',
+    description: 'Hämta flera avsnitt i ett enda anrop utifrån en lista med avsnitts-ID:n.',
+    schema: z.object({
+      episodeIds: z.array(z.number().int()).min(1).max(50).describe('Lista med avsnitts-ID:n (max 50)'),
+      audioQuality,
+    }),
+    handler: async ({ episodeIds, audioQuality }) => {
+      const response = await srClient.fetch('episodes/getlist', {
+        ids: episodeIds.join(','),
+        audioquality: audioQuality,
+        pagination: false,
+      });
+      return { episodes: response.episodes ?? [] };
     },
-    handler: getEpisodesBatch,
-  },
-  {
+  }),
+
+  defineTool({
     name: 'get_latest_episode',
-    description: 'Hämta det senaste avsnittet för ett program (användbart för att alltid få det nyaste).',
-    schema: GetLatestEpisodeSchema,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        programId: {
-          type: 'number',
-          description: 'Program-ID',
-        },
-        audioQuality: {
-          type: 'string',
-          enum: ['low', 'normal', 'hi'],
-        },
-        format: {
-          type: 'string',
-          enum: ['xml', 'json'],
-          description: 'Svarsformat (default: json)',
-        },
-      },
-      required: ['programId'],
+    title: 'Hämta senaste avsnittet',
+    description: 'Hämta det senast publicerade avsnittet för ett program, med ljudlänkar.',
+    schema: z.object({ programId, audioQuality }),
+    handler: async ({ programId, audioQuality }) => {
+      const response = await srClient.fetch('episodes/getlatest', {
+        programid: programId,
+        audioquality: audioQuality,
+      });
+      return { episode: response.episode };
     },
-    handler: getLatestEpisode,
-  },
+  }),
+
+  defineTool({
+    name: 'get_episode_group',
+    title: 'Hämta avsnittsgrupp',
+    description:
+      'Hämta en avsnittsgrupp (en redaktionellt sammanställd samling av avsnitt, t.ex. en serie eller ett tema) med dess avsnitt.',
+    schema: z.object({
+      groupId: z.number().int().describe('Avsnittsgruppens ID'),
+      page,
+      size,
+    }),
+    handler: async ({ groupId, page, size }) => {
+      const response = await srClient.fetch('episodes/group', { id: groupId, page, size });
+      return { group: response.episodegroup ?? null, pagination: response.pagination };
+    },
+  }),
 ];

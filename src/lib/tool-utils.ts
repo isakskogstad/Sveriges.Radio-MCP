@@ -1,65 +1,44 @@
 /**
- * MCP helper utilities for validated tool execution and structured responses.
+ * Shared helpers for defining MCP tools.
  */
 
-import type { ZodTypeAny } from 'zod';
-import { SRAPIError } from './errors.js';
+import { z } from 'zod';
 
-export interface MCPToolDefinition {
+export interface ToolDefinition {
   name: string;
+  title: string;
   description: string;
-  inputSchema: Record<string, any>;
-  schema?: ZodTypeAny;
-  handler: (args: any) => Promise<any>;
+  schema: z.ZodObject;
+  handler: (args: any) => Promise<unknown>;
 }
 
-export function parseArgs(schema: ZodTypeAny | undefined, rawArgs: any) {
-  if (!schema) {
-    return rawArgs ?? {};
-  }
-  try {
-    return schema.parse(rawArgs ?? {});
-  } catch (error: any) {
-    throw new SRAPIError('INVALID_PARAMS', 'Ogiltiga eller saknade argument', {
-      issues: error?.issues ?? error?.message ?? 'Validation failed',
-    });
-  }
+/** Define a tool with a handler whose argument type is inferred from the schema. */
+export function defineTool<S extends z.ZodObject>(tool: {
+  name: string;
+  title: string;
+  description: string;
+  schema: S;
+  handler: (args: z.infer<S>) => Promise<unknown>;
+}): ToolDefinition {
+  return tool;
 }
 
-/**
- * Build MCP content with explicit JSON mime type so clients can parse reliably.
- */
-export function asJsonContent(payload: unknown, summary?: string) {
-  const content: Array<{ type: 'text'; text: string; mimeType?: string }> = [
-    {
-      type: 'text',
-      mimeType: 'application/json',
-      text: JSON.stringify(payload, null, 2),
-    },
-  ];
+// Reusable parameter schemas
+export const page = z.number().int().min(1).optional().describe('Sidnummer (default: 1)');
+export const size = z.number().int().min(1).max(100).optional().describe('Antal resultat per sida (default: 10, max: 100)');
+export const audioQuality = z.enum(['low', 'normal', 'hi']).optional().describe('Ljudkvalitet på ljudlänkar (default: hi)');
+export const date = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Använd formatet YYYY-MM-DD')
+  .describe('Datum (YYYY-MM-DD)');
+export const dateTime = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/, 'Använd formatet YYYY-MM-DD eller YYYY-MM-DDTHH:MM:SS')
+  .describe('Datum eller datum och tid (YYYY-MM-DD eller YYYY-MM-DDTHH:MM:SS)');
+export const channelId = z.number().int().min(1).describe('Kanal-ID, t.ex. 132 (P1), 163 (P2), 164 (P3). Hämta ID:n med list_channels');
+export const programId = z.number().int().min(1).describe('Program-ID. Hämta ID:n med search_programs');
 
-  if (summary) {
-    content.unshift({
-      type: 'text',
-      text: summary,
-    });
-  }
-
-  return content;
-}
-
-/**
- * Normalize errors to a serialisable payload for MCP responses.
- */
-export function formatErrorPayload(error: any) {
-  if (error instanceof SRAPIError) {
-    return error.toJSON();
-  }
-
-  return {
-    name: error?.name || 'Error',
-    code: error?.code || 'UNKNOWN',
-    message: error?.message || 'Okänt fel',
-    details: error?.details,
-  };
+/** Today's date in Swedish local time (YYYY-MM-DD). */
+export function todayInSweden(): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date());
 }

@@ -1,138 +1,75 @@
 /**
- * Channel Tools - Sveriges Radio MCP Server
- * 2 tools for accessing radio channels and live broadcasts
+ * Channel tools: channel list and what is on air right now
  */
 
 import { z } from 'zod';
 import { srClient } from '../lib/sr-client.js';
-import type { PaginatedResponse, SRChannel, SRScheduleChannel } from '../types/sr-api.js';
+import { audioQuality, channelId, defineTool, page, size } from '../lib/tool-utils.js';
 
-// Schemas
-const ListChannelsSchema = z.object({
-  channelId: z.number().optional().describe('Specifikt kanal-ID (valfritt)'),
-  channelType: z.enum(['Rikskanal', 'Lokal kanal']).optional().describe('Filtrera på kanaltyp'),
-  audioQuality: z.enum(['low', 'normal', 'hi']).optional().describe('Ljudkvalitet (default: hi)'),
-  pagination: z.boolean().optional().describe('Aktivera paginering'),
-  page: z.number().min(1).optional().describe('Sidnummer'),
-  size: z.number().min(1).max(100).optional().describe('Antal per sida'),
-});
+const CHANNEL_TYPES = ['Rikskanal', 'Lokal kanal', 'Minoritet och språk', 'Fler kanaler', 'Extrakanaler'] as const;
 
-const GetChannelRightNowSchema = z.object({
-  channelId: z.number().optional().describe('Specifik kanal (om null = alla kanaler)'),
-  sortBy: z.enum(['channel.name']).optional().describe('Sortering'),
-});
-
-// Tool handlers
-export async function listChannels(params: z.infer<typeof ListChannelsSchema>) {
-  const { channelId, channelType, ...rest } = params;
-
-  const endpoint = channelId ? `channels/${channelId}` : 'channels';
-
-  const queryParams: any = { ...rest };
-  if (channelType) {
-    queryParams.filter = 'channel.channeltype';
-    queryParams.filtervalue = channelType;
-  }
-
-  const response = await srClient.fetch<PaginatedResponse<SRChannel>>(endpoint, queryParams);
-
-  if (channelId) {
-    // Single channel response
-    return {
-      channel: (response as any).channel || response,
-    };
-  }
-
-  return {
-    channels: (response as any).channels || [],
-    pagination: response.pagination,
-  };
-}
-
-export async function getChannelRightNow(params: z.infer<typeof GetChannelRightNowSchema>) {
-  const { channelId, sortBy } = params;
-
-  const endpoint = 'scheduledepisodes/rightnow';
-  const queryParams: any = {};
-
-  if (channelId) {
-    queryParams.channelid = channelId;
-  }
-  if (sortBy) {
-    queryParams.sort = sortBy;
-  }
-
-  const response = await srClient.fetch<PaginatedResponse<SRScheduleChannel>>(endpoint, queryParams);
-
-  if (channelId) {
-    return {
-      channel: (response as any).channel || (response as any).channels?.[0],
-    };
-  }
-
-  return {
-    channels: (response as any).channels || [],
-    pagination: response.pagination,
-  };
-}
-
-// Export tool definitions for MCP server
 export const channelTools = [
-  {
+  defineTool({
     name: 'list_channels',
-    description: 'Lista alla radiokanaler från Sveriges Radio (P1, P2, P3, P4, lokala kanaler). Inkluderar live stream-länkar och kanalinformation.',
-    schema: ListChannelsSchema,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        channelId: {
-          type: 'number',
-          description: 'Specifikt kanal-ID (valfritt). Exempel: 132 (P1), 163 (P2), 164 (P3)',
-        },
-        channelType: {
-          type: 'string',
-          enum: ['Rikskanal', 'Lokal kanal'],
-          description: 'Filtrera på kanaltyp',
-        },
-        audioQuality: {
-          type: 'string',
-          enum: ['low', 'normal', 'hi'],
-          description: 'Ljudkvalitet (default: hi)',
-        },
-        pagination: {
-          type: 'boolean',
-          description: 'Aktivera paginering (default: true)',
-        },
-        page: {
-          type: 'number',
-          description: 'Sidnummer',
-        },
-        size: {
-          type: 'number',
-          description: 'Antal resultat per sida (max 100)',
-        },
-      },
+    title: 'Lista kanaler',
+    description:
+      'Lista Sveriges Radios kanaler (P1, P2, P3, lokala P4-kanaler, webbkanaler) med kanal-ID, beskrivning och länk till direktsändning. Returnerar alla kanaler om inte page/size anges. Ange channelId för att hämta en enda kanal.',
+    schema: z.object({
+      channelId: channelId.optional().describe('Hämta endast denna kanal'),
+      channelType: z.enum(CHANNEL_TYPES).optional().describe('Filtrera på kanaltyp'),
+      audioQuality,
+      page,
+      size,
+    }),
+    handler: async ({ channelId, channelType, audioQuality, page, size }) => {
+      if (channelId !== undefined) {
+        const response = await srClient.fetch(`channels/${channelId}`, { audioquality: audioQuality });
+        return { channel: response.channel };
+      }
+
+      const paginate = page !== undefined || size !== undefined;
+      const response = await srClient.fetch('channels', {
+        audioquality: audioQuality,
+        filter: channelType ? 'channel.channeltype' : undefined,
+        filtervalue: channelType,
+        pagination: paginate,
+        page,
+        size,
+      });
+      const channels = response.channels ?? [];
+      return { channels, count: channels.length, pagination: response.pagination };
     },
-    handler: listChannels,
-  },
-  {
+  }),
+
+  defineTool({
     name: 'get_channel_rightnow',
-    description: 'Visa vad som sänds JUST NU på Sveriges Radio. Kan visa en specifik kanal eller alla kanaler samtidigt med föregående, nuvarande och nästa program.',
-    schema: GetChannelRightNowSchema,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        channelId: {
-          type: 'number',
-          description: 'Specifik kanal (om inte angiven = alla kanaler). Exempel: 132 (P1), 164 (P3)',
-        },
-        sortBy: {
-          type: 'string',
-          enum: ['channel.name'],
-          description: 'Sortera efter kanalnamn',
-        },
-      },
+    title: 'Just nu på en kanal',
+    description:
+      'Visa vad som sänds JUST NU på en kanal: föregående, pågående och nästa program med start- och sluttider (UTC).',
+    schema: z.object({ channelId }),
+    handler: async ({ channelId }) => {
+      const response = await srClient.fetch('scheduledepisodes/rightnow', { channelid: channelId });
+      return { channel: response.channel ?? null, timestamp: new Date().toISOString() };
     },
-    handler: getChannelRightNow,
-  },
+  }),
+
+  defineTool({
+    name: 'get_all_rightnow',
+    title: 'Just nu på alla kanaler',
+    description:
+      'Översikt över vad som sänds JUST NU på alla Sveriges Radios kanaler: pågående och nästa program per kanal. Kanaler utan sändning utelämnas. Använd get_channel_rightnow för även föregående program på en viss kanal.',
+    schema: z.object({
+      sortByName: z.boolean().optional().describe('Sortera kanalerna i bokstavsordning'),
+    }),
+    handler: async ({ sortByName }) => {
+      const response = await srClient.fetch('scheduledepisodes/rightnow', {
+        pagination: false,
+        sort: sortByName ? 'channel.name' : undefined,
+      });
+      const channels = (response.channels ?? [])
+        .filter((channel: any) => channel.currentscheduledepisode || channel.nextscheduledepisode)
+        .map(({ previousscheduledepisode: _previous, ...channel }: any) => channel);
+      return { channels, count: channels.length, timestamp: new Date().toISOString() };
+    },
+  }),
 ];

@@ -1,225 +1,117 @@
 /**
- * Sveriges Radio API Client
- * Handles HTTP requests, caching (ETags), and error handling
+ * Sveriges Radio API client
+ * Handles URL building, timeouts, retries, ETag caching and date normalisation.
  */
 
-import { SR_API_BASE, DEFAULT_PARAMS } from '../constants.js';
-import { handleAPIError } from './errors.js';
+import { DEFAULT_PARAMS, SERVER_NAME, SERVER_VERSION, SR_API_BASE } from '../constants.js';
+import { httpError, networkError } from './errors.js';
 
 interface CacheEntry {
-  data: any;
+  data: unknown;
   etag: string | null;
   expiresAt: number;
 }
 
-interface RequestParams {
-  [key: string]: string | number | boolean | undefined;
-}
+export type RequestParams = Record<string, string | number | boolean | undefined>;
 
-const DEFAULT_TIMEOUT_MS = Number(process.env.SR_API_TIMEOUT_MS || 8000);
+const TIMEOUT_MS = Number(process.env.SR_API_TIMEOUT_MS) || 10_000;
 const MAX_RETRIES = 2;
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
 const MAX_CACHE_ENTRIES = 300;
+const DEFAULT_TTL_MS = 30_000;
+const SR_DATE = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/;
+
+/**
+ * The SR API serialises dates as "/Date(1796059913067+0100)/".
+ * Convert them (recursively, in place) to ISO 8601 UTC strings.
+ */
+export function normalizeDates<T>(value: T): T {
+  if (typeof value === 'string') {
+    const match = SR_DATE.exec(value);
+    return (match ? new Date(Number(match[1])).toISOString() : value) as T;
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) value[i] = normalizeDates(value[i]);
+  } else if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    for (const key of Object.keys(obj)) obj[key] = normalizeDates(obj[key]);
+  }
+  return value;
+}
 
 export class SRClient {
-  private cache: Map<string, CacheEntry> = new Map();
+  private cache = new Map<string, CacheEntry>();
 
-  /**
-   * Build full URL with query parameters
-   */
-  private buildURL(endpoint: string, params?: RequestParams): string {
-    const url = new URL(endpoint.startsWith('/') ? endpoint : `/${endpoint}`, SR_API_BASE);
-
-    const finalParams = { ...DEFAULT_PARAMS, ...params };
-
-    Object.entries(finalParams).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        url.searchParams.append(key, String(value));
-      }
-    });
-
+  buildURL(endpoint: string, params?: RequestParams): string {
+    const url = new URL(`${SR_API_BASE}/${endpoint.replace(/^\/+/, '')}`);
+    for (const [key, value] of Object.entries({ ...DEFAULT_PARAMS, ...params })) {
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+    }
     return url.toString();
   }
 
-  /**
-   * Generate cache key from URL
-   */
-  private getCacheKey(url: string): string {
-    return url;
-  }
-
-  /**
-   * Check if cache entry is expired
-   */
-  private isExpired(entry: CacheEntry): boolean {
-    return Date.now() > entry.expiresAt;
-  }
-
-  /**
-   * Calculate cache expiry based on response headers
-   * Default to 5 minutes if no cache headers present
-   */
-  private calculateExpiry(headers: Headers): number {
-    const cacheControl = headers.get('cache-control');
-    if (cacheControl) {
-      const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
-      if (maxAgeMatch) {
-        return Date.now() + parseInt(maxAgeMatch[1]) * 1000;
-      }
-    }
-
-    // Default: 5 minutes
-    return Date.now() + 5 * 60 * 1000;
-  }
-
-  /**
-   * Fetch data from SR API with caching support
-   */
+  /** Fetch JSON from the SR API. Throws SRAPIError on failure. */
   async fetch<T = any>(endpoint: string, params?: RequestParams): Promise<T> {
     const url = this.buildURL(endpoint, params);
-    const cacheKey = this.getCacheKey(url);
-    const cached = this.cache.get(cacheKey);
+    const cached = this.cache.get(url);
+    if (cached && Date.now() < cached.expiresAt) return cached.data as T;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'User-Agent': `${SERVER_NAME}/${SERVER_VERSION}`,
+    };
+    if (cached?.etag) headers['If-None-Match'] = cached.etag;
 
+    let response: Response;
     try {
-      const headers: Record<string, string> = {
-        'Accept': 'application/json',
-        'User-Agent': 'sverigesradio-mcp/1.0.0',
-      };
-
-      // Add If-None-Match header if we have cached ETag
-      if (cached && !this.isExpired(cached) && cached.etag) {
-        headers['If-None-Match'] = cached.etag;
-      }
-
-      const response = await this.fetchWithRetries(url, headers, controller.signal);
-
-      // 304 Not Modified - return cached data
-      if (response.status === 304 && cached) {
-        cached.expiresAt = this.calculateExpiry(response.headers);
-        return cached.data;
-      }
-
-      if (!response.ok) {
-        const body = await response.text();
-        handleAPIError({
-          response: {
-            status: response.status,
-            data: body,
-            headers: Object.fromEntries(response.headers.entries()),
-          },
-          config: { url },
-        });
-      }
-
-      const data = (await response.json()) as T;
-
-      this.setCache(cacheKey, {
-        data,
-        etag: response.headers.get('etag'),
-        expiresAt: this.calculateExpiry(response.headers),
-      });
-
-      return data;
+      response = await this.fetchWithRetries(url, headers);
     } catch (error) {
-      // If we have expired cache, return it as fallback
-      if (cached) {
-        console.warn('API request failed, returning expired cache', error);
-        return cached.data;
-      }
-
-      handleAPIError(error);
-    } finally {
-      clearTimeout(timeout);
+      throw networkError(error, url);
     }
+
+    if (response.status === 304 && cached) {
+      cached.expiresAt = this.expiry(response.headers);
+      return cached.data as T;
+    }
+    if (!response.ok) {
+      throw httpError(response.status, url, response.headers.get('retry-after'));
+    }
+
+    let data: T;
+    try {
+      data = normalizeDates((await response.json()) as T);
+    } catch (error) {
+      throw networkError(error, url);
+    }
+
+    this.cache.delete(url);
+    this.cache.set(url, { data, etag: response.headers.get('etag'), expiresAt: this.expiry(response.headers) });
+    if (this.cache.size > MAX_CACHE_ENTRIES) {
+      this.cache.delete(this.cache.keys().next().value as string);
+    }
+    return data;
   }
 
-  /**
-   * Fetch paginated data
-   */
-  async fetchPaginated<T = any>(
-    endpoint: string,
-    params?: RequestParams & { page?: number; size?: number }
-  ): Promise<T> {
-    return this.fetch<T>(endpoint, {
-      ...params,
-      pagination: true,
-    }) as Promise<T>;
-  }
-
-  /**
-   * Clear cache (useful for testing)
-   */
   clearCache(): void {
     this.cache.clear();
   }
 
-  /**
-   * Get cache stats
-   */
-  getCacheStats() {
-    let expired = 0;
-    let valid = 0;
-
-    this.cache.forEach((entry) => {
-      if (this.isExpired(entry)) {
-        expired++;
-      } else {
-        valid++;
-      }
-    });
-
-    return {
-      total: this.cache.size,
-      valid,
-      expired,
-    };
+  private expiry(headers: Headers): number {
+    const maxAge = /max-age=(\d+)/.exec(headers.get('cache-control') ?? '');
+    return Date.now() + (maxAge ? Number(maxAge[1]) * 1000 : DEFAULT_TTL_MS);
   }
 
-  private async fetchWithRetries(url: string, headers: Record<string, string>, signal: AbortSignal) {
-    let attempt = 0;
-    let lastError: any | undefined;
-
-    while (attempt <= MAX_RETRIES) {
+  private async fetchWithRetries(url: string, headers: Record<string, string>): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
       try {
-        const response = await fetch(url, { headers, signal });
-
-        if (RETRY_STATUSES.has(response.status) && attempt < MAX_RETRIES) {
-          await this.delay((attempt + 1) * 200);
-          attempt++;
-          continue;
-        }
-
-        return response;
-      } catch (error: any) {
-        lastError = error;
-        if (error?.name === 'AbortError' || attempt === MAX_RETRIES) {
-          throw lastError;
-        }
-        await this.delay((attempt + 1) * 200);
-        attempt++;
+        const response = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        if (!RETRY_STATUSES.has(response.status) || attempt >= MAX_RETRIES) return response;
+      } catch (error) {
+        if (attempt >= MAX_RETRIES) throw error;
       }
+      await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 200));
     }
-
-    throw lastError;
-  }
-
-  private setCache(key: string, entry: CacheEntry) {
-    this.cache.set(key, entry);
-    if (this.cache.size > MAX_CACHE_ENTRIES) {
-      const firstKey = this.cache.keys().next().value;
-      if (firstKey) {
-        this.cache.delete(firstKey);
-      }
-    }
-  }
-
-  private delay(ms: number) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }
 
-// Singleton instance
 export const srClient = new SRClient();

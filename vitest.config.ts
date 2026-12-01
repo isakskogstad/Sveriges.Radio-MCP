@@ -4,7 +4,4 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
   },
-  resolve: {
-    extensions: ['.ts', '.js', '.mts', '.mjs'],
-  },
 });

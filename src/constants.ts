@@ -1,39 +1,31 @@
 /**
- * Sveriges Radio API Constants
- * Based on sverigesradio-api-js library and official docs
+ * Sveriges Radio API constants
  */
 
+import { createRequire } from 'node:module';
+
+const pkg = createRequire(import.meta.url)('../package.json') as { name: string; version: string };
+
+export const SERVER_NAME = pkg.name;
+export const SERVER_VERSION = pkg.version;
+
 export const SR_API_BASE = 'https://api.sr.se/api/v2';
+export const SR_API_DOCS = 'https://api.sr.se/api/documentation/v2/';
 
+/** Query parameters sent with every request (callers can override them). */
 export const DEFAULT_PARAMS = {
-  format: 'json' as const,
-  audioquality: 'hi' as const,
-  pagination: true,
-  size: 10,
-  page: 1,
-  liveaudiotemplateid: 2, // MP3 stream (compatible)
+  format: 'json',
+  audioquality: 'hi',
+  liveaudiotemplateid: 2, // MP3 stream (widest compatibility)
   ondemandaudiotemplateid: 1,
-  indent: false,
-};
-
-export const AUDIO_QUALITY = {
-  LOW: 'low',
-  NORMAL: 'normal',
-  HI: 'hi',
-} as const;
-
-export const CACHE_TTL = {
-  VERY_SHORT: 60 * 1000,        // <1 min
-  SHORT: 5 * 60 * 1000,         // ~5 min
-  MEDIUM: 30 * 60 * 1000,       // ~30 min
-  LONG: 2 * 60 * 60 * 1000,     // ~2 hours
-  VERY_LONG: 12 * 60 * 60 * 1000, // ~12 hours
 } as const;
 
 export const ERROR_CODES = {
   NOT_FOUND: 'NOT_FOUND',
+  GONE: 'GONE',
   INVALID_PARAMS: 'INVALID_PARAMS',
   API_ERROR: 'API_ERROR',
   RATE_LIMIT: 'RATE_LIMIT',
   NETWORK_ERROR: 'NETWORK_ERROR',
+  TIMEOUT: 'TIMEOUT',
 } as const;

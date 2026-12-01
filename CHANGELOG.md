@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-01
+
+A full overhaul to make the server correct and current. Every tool is verified against the live SR API.
+
+### Breaking changes
+
+- **Node.js 22 or later** is required.
+- **`search_episodes` now searches within one program** and requires `programId`. Sveriges Radio has shut down the global episode search endpoint (`episodes/search` returns HTTP 410).
+- **Removed `get_program_schedule` and `get_program_broadcasts`.** The API no longer returns anything for schedules filtered by program. Use `get_channel_schedule`.
+- **`get_channel_rightnow` requires `channelId`**; use `get_all_rightnow` for all channels. `get_all_rightnow` returns the current and next program per channel and skips channels that are off air.
+- **`get_episodes_batch` takes an array of numbers** (`episodeIds: [1, 2]`) instead of a comma-separated string.
+- **`search_all` searches programs and channels** (episode search is no longer available globally). `searchIn` is removed.
+- **Removed the `format` parameter** from all tools. Responses are always JSON; asking for XML made the tools fail.
+- **Timestamps are ISO 8601 (UTC)** instead of the API's `/Date(1796059913067+0100)/` format.
+- **Responses are compact**: image URLs and similar side fields are stripped. Set `SR_FULL_RESPONSES=true` to keep them.
+- **HTTP server replaced.** The two previous HTTP implementations (including the legacy SSE endpoint, sessions, rate limiting and the README landing page) are replaced by one stateless Streamable HTTP server: `npm run start:http`, endpoint `POST /mcp`. `npm start` now starts the stdio server.
+- The binary is renamed from `sr-mcp` to `sverigesradio-mcp`.
+
+### Fixed
+
+- `search_programs` only searched the first 200 of roughly 490 programs. It now searches all programs, matches descriptions as well as names, and supports paging through results.
+- `list_live_audio_templates` and `list_ondemand_audio_templates` always returned empty lists (wrong response key).
+- The `sr://channels/all` and `sr://categories/programs` resources contained incorrect, hard-coded IDs. They are now fetched live from the API.
+- The `sr://audio/quality-guide` resource contained invented bitrates and file sizes. It now only describes what the API provides.
+- Server instructions pointed to the wrong program ID for Ekot.
+- `list_channels` could only filter on two of the five channel types.
+- `list_channels`, `get_channel_schedule`, `list_program_categories` and `get_traffic_areas` silently returned only the first 10 items. They now return complete lists by default.
+- Prompts crashed when a required argument was missing; arguments are now validated.
+- API requests were built against the wrong base path, and errors such as HTTP 410 were reported as "Unknown error". Errors now have clear codes (`NOT_FOUND`, `GONE`, `TIMEOUT`, `NETWORK_ERROR`, …).
+- Stale cached data was returned silently when the API failed.
+- `get_channel_schedule` used the UTC date as "today" instead of the Swedish date.
+- Version numbers were inconsistent across the code base; the version is now read from `package.json`.
+
+### Changed
+
+- Rebuilt on the current MCP SDK (`McpServer`, protocol 2025-11-25). Tool input schemas are generated from the Zod schemas instead of being maintained by hand in two places.
+- All tools declare titles and read-only annotations.
+- Can be installed without cloning: `npx -y github:isakskogstad/Sveriges.Radio-MCP`.
+- Dependencies updated (MCP SDK 1.32, Zod 4, Express 5.3, TypeScript 7, Vitest 5); `cors`, `dotenv` and `marked` removed. `npm audit` reports no vulnerabilities.
+- `server.json` follows the current MCP Registry schema.
+
+### Added
+
+- `LICENSE` file (MIT).
+- `npm run smoke`: a live test of every tool, resource and prompt against the real SR API, also run weekly in CI to detect API changes.
+- Unit tests for the API client, search ranking and the MCP server (in-memory client).
+- Optional bearer-token authentication (`MCP_AUTH_TOKEN`) and DNS rebinding protection for the HTTP server.
+- Dependabot configuration for npm and GitHub Actions.
+
+### Removed
+
+- Stale planning documents (`dev/`), the unused `.dockerignore`, and the unused TypeScript API type definitions.
+
 ## [1.2.0] - 2025-12-02
 
 ### Fixed

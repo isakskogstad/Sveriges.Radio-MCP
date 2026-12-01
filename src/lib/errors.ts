@@ -10,11 +10,10 @@ export class SRAPIError extends Error {
   constructor(
     public code: ErrorCode,
     message: string,
-    public details?: any
+    public details?: Record<string, unknown>
   ) {
     super(message);
     this.name = 'SRAPIError';
-    Error.captureStackTrace(this, this.constructor);
   }
 
   toJSON() {
@@ -27,41 +26,46 @@ export class SRAPIError extends Error {
   }
 }
 
-export function handleAPIError(error: any): never {
-  if (error instanceof SRAPIError) {
-    throw error;
+/** Map a non-2xx HTTP response from the SR API to an SRAPIError. */
+export function httpError(status: number, url: string, retryAfter?: string | null): SRAPIError {
+  if (status === 404) {
+    return new SRAPIError(ERROR_CODES.NOT_FOUND, 'Resursen hittades inte hos Sveriges Radio', { status, url });
   }
-
-  if (error.response) {
-    const status = error.response.status;
-
-    if (status === 404) {
-      throw new SRAPIError(ERROR_CODES.NOT_FOUND, 'Resource not found', {
-        status,
-        url: error.config?.url,
-      });
-    }
-
-    if (status === 429) {
-      throw new SRAPIError(ERROR_CODES.RATE_LIMIT, 'Rate limit exceeded', {
-        status,
-        retryAfter: error.response.headers?.['retry-after'],
-      });
-    }
-
-    if (status >= 500) {
-      throw new SRAPIError(ERROR_CODES.API_ERROR, 'Sveriges Radio API error', {
-        status,
-        message: error.response.data,
-      });
-    }
+  if (status === 410) {
+    return new SRAPIError(ERROR_CODES.GONE, 'Sveriges Radio har stängt av den här API-metoden', { status, url });
   }
-
-  if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
-    throw new SRAPIError(ERROR_CODES.NETWORK_ERROR, 'Network error connecting to Sveriges Radio API', {
-      code: error.code,
+  if (status === 429) {
+    return new SRAPIError(ERROR_CODES.RATE_LIMIT, 'För många anrop till Sveriges Radios API', { status, retryAfter });
+  }
+  if (status >= 400 && status < 500) {
+    return new SRAPIError(ERROR_CODES.INVALID_PARAMS, `Sveriges Radios API avvisade anropet (HTTP ${status})`, {
+      status,
+      url,
     });
   }
+  return new SRAPIError(ERROR_CODES.API_ERROR, `Fel hos Sveriges Radios API (HTTP ${status})`, { status, url });
+}
 
-  throw new SRAPIError(ERROR_CODES.API_ERROR, error.message || 'Unknown error', { originalError: error });
+/** Map a thrown fetch error (network failure, timeout) to an SRAPIError. */
+export function networkError(error: unknown, url: string): SRAPIError {
+  if (error instanceof SRAPIError) return error;
+  const err = error as { name?: string; message?: string };
+  if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+    return new SRAPIError(ERROR_CODES.TIMEOUT, 'Sveriges Radios API svarade inte i tid', { url });
+  }
+  return new SRAPIError(ERROR_CODES.NETWORK_ERROR, 'Kunde inte nå Sveriges Radios API', {
+    url,
+    cause: err?.message,
+  });
+}
+
+/** Normalise any error to a serialisable payload for MCP tool results. */
+export function formatErrorPayload(error: unknown) {
+  if (error instanceof SRAPIError) return error.toJSON();
+  const err = error as { name?: string; message?: string };
+  return {
+    name: err?.name || 'Error',
+    code: 'UNKNOWN',
+    message: err?.message || 'Okänt fel',
+  };
 }
