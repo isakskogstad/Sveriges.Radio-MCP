@@ -11,19 +11,77 @@ An MCP server for [Sveriges Radio's open API](https://api.sr.se/api/documentatio
 
 The SR API is no longer actively developed by Sveriges Radio but is still in operation. Tool descriptions and most data are in Swedish.
 
-## Getting started
+## Before you start
 
-You need [Node.js 22 or later](https://nodejs.org). The server runs locally and is started by your AI client.
+You need **Node.js 22 or later**. Check with `node --version`; if it is older or missing, install the current LTS from [nodejs.org](https://nodejs.org).
 
-### Claude Code
+The server runs locally and is started by your AI client. No account or API key is needed, and every tool is read-only.
+
+## Getting started with Claude Code
+
+**Step 1 – Add the server** (in your terminal, not inside a Claude Code session):
 
 ```bash
-claude mcp add sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
+claude mcp add --scope user sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
 ```
 
-### Claude Desktop, Cursor and other clients
+`--scope user` makes the server available in all your projects, `sveriges-radio` is the name you give it, and everything after `--` is the command that starts it.
 
-Add the server to your client's MCP configuration (`claude_desktop_config.json`, `~/.cursor/mcp.json`, …):
+**Step 2 – Check the connection:**
+
+```bash
+claude mcp list
+```
+
+You should see `sveriges-radio` with the status `✔ Connected`. The first check can take a few seconds while the server is downloaded and built.
+
+**Step 3 – Ask a question.** Start `claude` and type, for example, _"What is on P1 right now?"_. Approve the tool call when asked. Type `/mcp` in the session to see the server's status and tools.
+
+More in Claude Code:
+
+- **Prompts:** six ready-made workflows, for example `/mcp__sveriges-radio__news-briefing` or `/mcp__sveriges-radio__whats-on-now P3`.
+- **Resources:** type `@` to attach reference data, for example `@sveriges-radio:sr://channels/all`.
+- **Scopes:** `--scope local` (default: you, current project), `--scope user` (you, all projects), `--scope project` (everyone in the project; writes `.mcp.json`, which can be committed and which teammates are asked to approve).
+- **Manage:** `claude mcp get sveriges-radio`, `claude mcp remove sveriges-radio`.
+
+## Getting started with Codex
+
+The Codex CLI, IDE extension and desktop app share the same MCP configuration, so you only add the server once.
+
+**Step 1 – Add the server:**
+
+```bash
+codex mcp add sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
+```
+
+**Step 2 – Check that it is listed:**
+
+```bash
+codex mcp list
+```
+
+You should see `sveriges-radio` with the status `enabled`.
+
+**Step 3 – Ask a question.** Start `codex` and type, for example, _"Which song is playing on P3 right now?"_. Type `/mcp` to see active MCP servers.
+
+The command in step 1 writes to `~/.codex/config.toml`. You can also edit that file yourself:
+
+```toml
+[mcp_servers.sveriges-radio]
+command = "npx"
+args = ["-y", "github:isakskogstad/Sveriges.Radio-MCP"]
+startup_timeout_sec = 30
+```
+
+`startup_timeout_sec` is optional but recommended: Codex otherwise waits only 10 seconds for a server to start, and the very first start (download and build) can take longer on a slow connection. For a single project, put the same block in `.codex/config.toml` in a trusted project.
+
+In the desktop app (Settings → MCP servers → Add server) or the IDE extension (gear menu → MCP servers → Add server), choose **STDIO** and enter the command `npx` with the arguments `-y` and `github:isakskogstad/Sveriges.Radio-MCP`.
+
+Manage: `codex mcp get sveriges-radio`, `codex mcp remove sveriges-radio`.
+
+## Other clients
+
+Any MCP client that can launch a local stdio server works. For Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`):
 
 ```json
 {
@@ -38,9 +96,7 @@ Add the server to your client's MCP configuration (`claude_desktop_config.json`,
 
 VS Code uses the same command in `.vscode/mcp.json`, under the key `servers` instead of `mcpServers`.
 
-The first start takes a moment because npx downloads and builds the server.
-
-### Alternative: build from source
+To build from source instead of using npx:
 
 ```bash
 git clone https://github.com/isakskogstad/Sveriges.Radio-MCP.git
@@ -49,11 +105,21 @@ npm install
 npm run build
 ```
 
-Then use `"command": "node"` with `"args": ["/absolute/path/to/Sveriges.Radio-MCP/dist/index.js"]`.
+Then use the command `node` with the argument `/absolute/path/to/Sveriges.Radio-MCP/dist/index.js`.
 
-### Try it
+## Troubleshooting
 
-Ask your assistant _"What is on P1 right now?"_, or inspect the server with MCP Inspector:
+| Problem                                        | Solution                                                                                                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npx: command not found` or server won't start | Node.js is missing or too old. Run `node --version` and install version 22 or later.                                                                                     |
+| The server does not start in time on first use | Run `npx -y github:isakskogstad/Sveriges.Radio-MCP` once in a terminal. When `Sveriges Radio MCP server running on stdio` appears, press Ctrl+C and restart your client. |
+| Codex: server missing from `/mcp`              | Set `startup_timeout_sec = 30` in `~/.codex/config.toml` and restart Codex.                                                                                              |
+| Claude Code: `✘ Failed to connect`             | Run `claude mcp get sveriges-radio` for details. The startup wait can be raised with the `MCP_TIMEOUT` environment variable (milliseconds).                              |
+| Claude Code: server missing in another project | It was added with the `local` scope. Remove it and add it again with `--scope user`.                                                                                     |
+| Responses with code `GONE` or `NOT_FOUND`      | Sveriges Radio has shut down an API method, or the ID does not exist. Check the ID with `search_programs` or `list_channels`.                                            |
+| You want the latest version                    | npx may reuse a cached copy. Delete the `_npx` folder in the npm cache (path shown by `npm config get cache`) and restart your client.                                   |
+
+Inspect the server on its own with MCP Inspector:
 
 ```bash
 npx @modelcontextprotocol/inspector npx -y github:isakskogstad/Sveriges.Radio-MCP
@@ -63,14 +129,14 @@ npx @modelcontextprotocol/inspector npx -y github:isakskogstad/Sveriges.Radio-MC
 
 30 read-only tools, 4 resources and 6 prompts.
 
-| Area     | Tools                                                                                                                               |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Channels | `list_channels`, `get_channel_rightnow`, `get_all_rightnow`, `get_channel_schedule`                                                 |
-| Programs | `search_programs`, `get_program`, `list_program_categories`, `list_broadcasts`, `list_podfiles`, `get_podfile`                      |
-| Episodes | `list_episodes`, `search_episodes`, `get_episode`, `get_episodes_batch`, `get_latest_episode`, `get_episode_group`                  |
-| Music    | `get_playlist_rightnow`, `get_channel_playlist`, `get_program_playlist`, `get_episode_playlist`                                     |
-| News     | `list_news_programs`, `get_latest_news_episodes`                                                                                    |
-| Traffic  | `get_traffic_messages`, `get_traffic_areas`                                                                                         |
+| Area     | Tools                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Channels | `list_channels`, `get_channel_rightnow`, `get_all_rightnow`, `get_channel_schedule`                                                              |
+| Programs | `search_programs`, `get_program`, `list_program_categories`, `list_broadcasts`, `list_podfiles`, `get_podfile`                                   |
+| Episodes | `list_episodes`, `search_episodes`, `get_episode`, `get_episodes_batch`, `get_latest_episode`, `get_episode_group`                               |
+| Music    | `get_playlist_rightnow`, `get_channel_playlist`, `get_program_playlist`, `get_episode_playlist`                                                  |
+| News     | `list_news_programs`, `get_latest_news_episodes`                                                                                                 |
+| Traffic  | `get_traffic_messages`, `get_traffic_areas`                                                                                                      |
 | Other    | `search_all`, `get_recently_published`, `get_top_stories`, `list_extra_broadcasts`, `list_live_audio_templates`, `list_ondemand_audio_templates` |
 
 **Resources:** `sr://api/info`, `sr://channels/all`, `sr://categories/programs`, `sr://audio/quality-guide`. The channel and category lists are fetched live so IDs are always correct.
@@ -86,6 +152,8 @@ npx @modelcontextprotocol/inspector npx -y github:isakskogstad/Sveriges.Radio-MC
 - **Caching:** responses are cached in memory according to the API's own cache lifetimes (10 seconds to 10 minutes).
 
 ### Environment variables
+
+Set them when adding the server, for example `claude mcp add --scope user -e SR_FULL_RESPONSES=true sveriges-radio -- npx …` or `codex mcp add sveriges-radio --env SR_FULL_RESPONSES=true -- npx …`.
 
 | Variable            | Default     | Description                                              |
 | ------------------- | ----------- | -------------------------------------------------------- |
@@ -112,7 +180,11 @@ MCP_AUTH_TOKEN=choose-a-long-secret npm run start:http
 When deploying to a cloud host (Railway, Render, Fly.io, …), use `npm run build` as the build command and `npm run start:http` as the start command, and set `HOST=0.0.0.0` and `MCP_AUTH_TOKEN`. Then connect your client to `https://your-domain/mcp`:
 
 ```bash
+# Claude Code
 claude mcp add --transport http sveriges-radio https://your-domain/mcp --header "Authorization: Bearer choose-a-long-secret"
+
+# Codex (reads the secret from the environment variable SR_MCP_TOKEN)
+codex mcp add sveriges-radio --url https://your-domain/mcp --bearer-token-env-var SR_MCP_TOKEN
 ```
 
 Without `MCP_AUTH_TOKEN` the server is open to anyone who can reach it. It only exposes public data, but a secret protects your instance from abuse.
@@ -139,6 +211,10 @@ src/
 ```
 
 A scheduled GitHub Actions job runs `npm run smoke` weekly to detect when Sveriges Radio changes or shuts down API methods.
+
+## What's new in version 2
+
+Every tool has been verified against the live SR API: program search now covers all programs, episode search works again (within one program), channel and category lists are fetched live, and installation is a single command. See the [changelog](CHANGELOG.md) for the full list, including breaking changes.
 
 ## License
 

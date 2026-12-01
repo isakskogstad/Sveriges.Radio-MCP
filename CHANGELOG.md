@@ -43,6 +43,7 @@ A full overhaul to make the server correct and current. Every tool is verified a
 - Rebuilt on the current MCP SDK (`McpServer`, protocol 2025-11-25). Tool input schemas are generated from the Zod schemas instead of being maintained by hand in two places.
 - All tools declare titles and read-only annotations.
 - Can be installed without cloning: `npx -y github:isakskogstad/Sveriges.Radio-MCP`.
+- README rewritten as step-by-step guides for Claude Code and Codex (add, verify, first question, scopes, config files), with a troubleshooting section and a summary of what is new. Commands verified against Claude Code 2.1 and Codex CLI 0.172.
 - Dependencies updated (MCP SDK 1.32, Zod 4, Express 5.3, TypeScript 7, Vitest 5); `cors`, `dotenv` and `marked` removed. `npm audit` reports no vulnerabilities.
 - `server.json` follows the current MCP Registry schema.
 

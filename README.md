@@ -17,25 +17,185 @@
 
 # Sveriges Radio MCP
 
-Koppla MCP-servern till din AI-assistent och ställ frågor på naturligt språk om program, poddar, direktsändningar, tablåer, låtlistor, nyheter och trafik. Servern hämtar data från [Sveriges Radios öppna API](https://api.sr.se/api/documentation/v2/), som inte längre vidareutvecklas men fortfarande är i drift. Ingen API-nyckel behövs.
+Låt din AI-assistent svara på frågor om Sveriges Radio: vad som sänds just nu, tablåer, program och poddar, vilken låt som spelas, senaste nyheterna och trafikläget.
 
-**Innehåll:** [Kom igång](#kom-igång) · [Användningsområden](#användningsområden) · [Alla verktyg](#alla-verktyg) · [Egen server över HTTP](#egen-server-över-http) · [Utveckling](#utveckling)
+Det här är en **MCP-server** – ett litet tilläggsprogram som ger assistenten tillgång till [Sveriges Radios öppna API](https://api.sr.se/api/documentation/v2/). Du installerar den en gång, sedan frågar du som vanligt:
+
+> _"Vad sänds på P1 just nu?"_ · _"Vilken låt spelades nyss på P3?"_ · _"Hur är trafikläget i Göteborg?"_
+
+- **Gratis och utan konto** – ingen API-nyckel behövs.
+- **Körs på din egen dator** – assistenten startar servern själv när den behövs.
+- **Läser bara** – servern hämtar publik information och kan inte ändra något.
+
+**Innehåll:** [Innan du börjar](#innan-du-börjar) · [Claude Code](#kom-igång-med-claude-code) · [Codex](#kom-igång-med-codex) · [Andra klienter](#andra-klienter) · [Vad kan jag fråga om?](#vad-kan-jag-fråga-om) · [Alla verktyg](#alla-verktyg) · [Felsökning](#felsökning) · [Nytt i version 2](#nytt-i-version-2)
 
 ---
 
-## Kom igång
+## Innan du börjar
 
-Du behöver [Node.js 22 eller senare](https://nodejs.org). Servern körs lokalt på din dator och startas av din AI-klient – inget konto och ingen nyckel krävs.
-
-### Claude Code
+Du behöver **Node.js 22 eller senare**. Kontrollera i terminalen:
 
 ```bash
-claude mcp add sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
+node --version
 ```
 
-### Claude Desktop
+Visas `v22` eller högre är du klar. Annars: installera den senaste LTS-versionen från [nodejs.org](https://nodejs.org) och öppna ett nytt terminalfönster.
 
-Öppna **Inställningar → Utvecklare → Redigera konfiguration** och lägg till servern i `claude_desktop_config.json`. Starta sedan om Claude Desktop.
+Följ sedan guiden för det verktyg du använder. Varje guide tar ungefär en minut.
+
+---
+
+## Kom igång med Claude Code
+
+### Steg 1 – Lägg till servern
+
+Kör i terminalen (inte inne i en Claude Code-session):
+
+```bash
+claude mcp add --scope user sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
+```
+
+Så läser du kommandot:
+
+| Del                                             | Betydelse                                                                                     |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `--scope user`                                  | Servern blir tillgänglig i alla dina projekt (se [räckvidd](#räckvidd-var-ska-servern-gälla)) |
+| `sveriges-radio`                                | Namnet du ger servern                                                                         |
+| `--`                                            | Allt efter detta är kommandot som startar servern                                             |
+| `npx -y github:isakskogstad/Sveriges.Radio-MCP` | Hämtar och startar servern direkt från GitHub                                                 |
+
+### Steg 2 – Kontrollera anslutningen
+
+```bash
+claude mcp list
+```
+
+Du ska se `sveriges-radio` med status `✔ Connected`. Första gången kan det ta några sekunder, eftersom servern hämtas och byggs.
+
+### Steg 3 – Ställ en fråga
+
+Starta Claude Code med `claude` och skriv till exempel:
+
+```text
+Vad sänds på P1 just nu?
+```
+
+Första gången ett verktyg används frågar Claude Code om lov. Godkänn – alla verktyg i den här servern är skrivskyddade.
+
+Skriv `/mcp` i sessionen när du vill se serverns status och vilka verktyg den erbjuder.
+
+### Mer du kan göra i Claude Code
+
+**Färdiga prompts.** Servern har sex färdiga arbetsflöden. Skriv `/` och börja skriva `sveriges-radio`, eller ange dem direkt:
+
+```text
+/mcp__sveriges-radio__news-briefing
+/mcp__sveriges-radio__whats-on-now P3
+/mcp__sveriges-radio__traffic-nearby Stockholm
+```
+
+**Resurser.** Skriv `@` för att bifoga referensdata, till exempel `@sveriges-radio:sr://channels/all` för hela kanallistan.
+
+#### Räckvidd: var ska servern gälla?
+
+| Flagga            | Gäller                                          | Sparas i                   |
+| ----------------- | ----------------------------------------------- | -------------------------- |
+| `--scope local`   | Bara du, bara det aktuella projektet (standard) | `~/.claude.json`           |
+| `--scope user`    | Bara du, alla projekt                           | `~/.claude.json`           |
+| `--scope project` | Alla som arbetar i projektet                    | `.mcp.json` i projektroten |
+
+**Dela med teamet.** Med `--scope project` skapas filen `.mcp.json`, som du kan checka in. Kollegor får då en fråga om att godkänna servern nästa gång de startar Claude Code i projektet:
+
+```json
+{
+  "mcpServers": {
+    "sveriges-radio": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "github:isakskogstad/Sveriges.Radio-MCP"]
+    }
+  }
+}
+```
+
+**Hantera servern:**
+
+```bash
+claude mcp get sveriges-radio      # visa detaljer och status
+claude mcp remove sveriges-radio   # ta bort servern
+```
+
+---
+
+## Kom igång med Codex
+
+Codex CLI, Codex i IDE:n och skrivbordsappen delar samma MCP-inställningar – du behöver bara lägga till servern en gång.
+
+### Steg 1 – Lägg till servern
+
+```bash
+codex mcp add sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
+```
+
+Codex svarar `Added global MCP server 'sveriges-radio'.` Namnet kommer först, och allt efter `--` är kommandot som startar servern.
+
+### Steg 2 – Kontrollera att den finns med
+
+```bash
+codex mcp list
+```
+
+Du ska se `sveriges-radio` med status `enabled`.
+
+### Steg 3 – Ställ en fråga
+
+Starta Codex med `codex` och skriv till exempel:
+
+```text
+Vilken låt spelas på P3 just nu?
+```
+
+Skriv `/mcp` i Codex för att se vilka MCP-servrar som är aktiva.
+
+### Alternativ: redigera konfigurationsfilen
+
+Kommandot i steg 1 skriver till `~/.codex/config.toml`. Du kan lika gärna lägga in servern där själv:
+
+```toml
+[mcp_servers.sveriges-radio]
+command = "npx"
+args = ["-y", "github:isakskogstad/Sveriges.Radio-MCP"]
+startup_timeout_sec = 30
+```
+
+`startup_timeout_sec` är valfri men rekommenderas: Codex väntar annars bara 10 sekunder på att servern ska starta, och den allra första starten (när servern hämtas och byggs) kan ta längre tid på en långsam uppkoppling.
+
+Vill du bara ha servern i ett visst projekt lägger du samma block i `.codex/config.toml` i projektmappen. Codex läser den filen när projektet är markerat som betrott.
+
+### Alternativ: lägg till via appen eller IDE-tillägget
+
+- **Skrivbordsappen:** Settings → MCP servers → Add server
+- **IDE-tillägget:** kugghjulet → MCP servers → Add server
+
+Välj **STDIO**, ange kommandot `npx` med argumenten `-y` och `github:isakskogstad/Sveriges.Radio-MCP`, spara och starta om.
+
+**Hantera servern:**
+
+```bash
+codex mcp get sveriges-radio      # visa detaljer
+codex mcp remove sveriges-radio   # ta bort servern
+```
+
+---
+
+## Andra klienter
+
+Servern fungerar i alla MCP-klienter som kan starta ett lokalt program (stdio). Kommandot är alltid `npx` med argumenten `-y github:isakskogstad/Sveriges.Radio-MCP`.
+
+<details>
+<summary><strong>Claude Desktop</strong></summary>
+
+Öppna **Inställningar → Utvecklare → Redigera konfiguration**, lägg till blocket nedan i `claude_desktop_config.json` och starta om appen.
 
 ```json
 {
@@ -48,11 +208,17 @@ claude mcp add sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
 }
 ```
 
-### Cursor
+</details>
 
-Lägg till samma block i `~/.cursor/mcp.json` (eller `.cursor/mcp.json` i ett projekt).
+<details>
+<summary><strong>Cursor</strong></summary>
 
-### VS Code
+Lägg till samma block som för Claude Desktop i `~/.cursor/mcp.json` (alla projekt) eller `.cursor/mcp.json` (ett projekt).
+
+</details>
+
+<details>
+<summary><strong>VS Code</strong></summary>
 
 Lägg till i `.vscode/mcp.json`:
 
@@ -67,13 +233,10 @@ Lägg till i `.vscode/mcp.json`:
 }
 ```
 
-### Andra klienter
+</details>
 
-Alla MCP-klienter med stöd för stdio fungerar: kommandot är `npx` med argumenten `-y github:isakskogstad/Sveriges.Radio-MCP`.
-
-> Första starten tar en liten stund eftersom npx hämtar och bygger servern. Därefter används den cachade versionen.
-
-### Alternativ: bygg från källkod
+<details>
+<summary><strong>Bygg från källkod i stället för npx</strong></summary>
 
 ```bash
 git clone https://github.com/isakskogstad/Sveriges.Radio-MCP.git
@@ -82,38 +245,26 @@ npm install
 npm run build
 ```
 
-Peka sedan klienten på den byggda filen i stället för npx:
-
-```json
-{
-  "mcpServers": {
-    "sveriges-radio": {
-      "command": "node",
-      "args": ["/absolut/sökväg/till/Sveriges.Radio-MCP/dist/index.js"]
-    }
-  }
-}
-```
-
-### Testa att det fungerar
-
-Fråga din assistent _"Vad sänds på P1 just nu?"_. Du kan också undersöka servern direkt med MCP Inspector:
+Använd sedan kommandot `node` med argumentet `/absolut/sökväg/till/Sveriges.Radio-MCP/dist/index.js` i stället för npx, till exempel:
 
 ```bash
-npx @modelcontextprotocol/inspector npx -y github:isakskogstad/Sveriges.Radio-MCP
+claude mcp add --scope user sveriges-radio -- node /absolut/sökväg/till/Sveriges.Radio-MCP/dist/index.js
+codex mcp add sveriges-radio -- node /absolut/sökväg/till/Sveriges.Radio-MCP/dist/index.js
 ```
+
+</details>
 
 ---
 
-## Användningsområden
+## Vad kan jag fråga om?
 
-Här är fyra huvudsakliga användningsområden – med exempelfrågor, tillgängliga verktyg och app-idéer:
+Du behöver inte kunna verktygens namn – beskriv vad du vill veta så väljer assistenten rätt verktyg. Här är fyra områden med exempelfrågor och idéer på vad du kan bygga:
 
 ### 📻 1. Live-radio, nyheter & trafikuppdateringar
 
 Håll koll på vad som händer just nu - perfekt för morgonrutinen.
 
-<details open>
+<details>
 <summary><strong>Exempelfrågor du kan ställa</strong></summary>
 
 > _"Ge mig en morgonöversikt - vad sänds på P1, senaste nyheterna och trafikläget i Stockholm"_
@@ -129,9 +280,9 @@ Håll koll på vad som händer just nu - perfekt för morgonrutinen.
 </details>
 
 <details>
-<summary><strong>Tools</strong></summary>
+<summary><strong>Verktyg som används</strong></summary>
 
-| Tool                       | Beskrivning                            |
+| Verktyg                    | Beskrivning                            |
 | -------------------------- | -------------------------------------- |
 | `get_all_rightnow`         | Vad som spelas på ALLA kanaler just nu |
 | `get_channel_rightnow`     | Aktuellt program på en specifik kanal  |
@@ -168,9 +319,9 @@ Hitta låtar du hört på radion och utforska musikhistorik.
 </details>
 
 <details>
-<summary><strong>Tools</strong></summary>
+<summary><strong>Verktyg som används</strong></summary>
 
-| Tool                    | Beskrivning                                 |
+| Verktyg                 | Beskrivning                                 |
 | ----------------------- | ------------------------------------------- |
 | `get_playlist_rightnow` | Aktuell låt (föregående, nuvarande, nästa)  |
 | `get_channel_playlist`  | Låthistorik för en kanal inom tidsintervall |
@@ -207,9 +358,9 @@ Hitta nya podcasts, sök i avsnitt och planera ditt lyssnande.
 </details>
 
 <details>
-<summary><strong>Tools</strong></summary>
+<summary><strong>Verktyg som används</strong></summary>
 
-| Tool                      | Beskrivning                             |
+| Verktyg                   | Beskrivning                             |
 | ------------------------- | --------------------------------------- |
 | `search_programs`         | Sök efter program (med relevansranking) |
 | `get_program`             | Hämta programdetaljer                   |
@@ -248,9 +399,9 @@ Realtidsinfo om trafikstörningar för din pendling.
 </details>
 
 <details>
-<summary><strong>Tools</strong></summary>
+<summary><strong>Verktyg som används</strong></summary>
 
-| Tool                   | Beskrivning                     |
+| Verktyg                | Beskrivning                     |
 | ---------------------- | ------------------------------- |
 | `get_traffic_messages` | Trafikmeddelanden per område    |
 | `get_traffic_areas`    | Trafikområden (med GPS-uppslag) |
@@ -277,15 +428,15 @@ Realtidsinfo om trafikstörningar för din pendling.
 
 Servern har 30 verktyg, 4 resurser och 6 färdiga prompts. Alla verktyg är skrivskyddade – de hämtar bara data.
 
-| Område    | Verktyg                                                                                                                             |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Kanaler   | `list_channels`, `get_channel_rightnow`, `get_all_rightnow`, `get_channel_schedule`                                                 |
-| Program   | `search_programs`, `get_program`, `list_program_categories`, `list_broadcasts`, `list_podfiles`, `get_podfile`                      |
-| Avsnitt   | `list_episodes`, `search_episodes`, `get_episode`, `get_episodes_batch`, `get_latest_episode`, `get_episode_group`                  |
-| Musik     | `get_playlist_rightnow`, `get_channel_playlist`, `get_program_playlist`, `get_episode_playlist`                                     |
-| Nyheter   | `list_news_programs`, `get_latest_news_episodes`                                                                                    |
-| Trafik    | `get_traffic_messages`, `get_traffic_areas`                                                                                         |
-| Övrigt    | `search_all`, `get_recently_published`, `get_top_stories`, `list_extra_broadcasts`, `list_live_audio_templates`, `list_ondemand_audio_templates` |
+| Område  | Verktyg                                                                                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kanaler | `list_channels`, `get_channel_rightnow`, `get_all_rightnow`, `get_channel_schedule`                                                              |
+| Program | `search_programs`, `get_program`, `list_program_categories`, `list_broadcasts`, `list_podfiles`, `get_podfile`                                   |
+| Avsnitt | `list_episodes`, `search_episodes`, `get_episode`, `get_episodes_batch`, `get_latest_episode`, `get_episode_group`                               |
+| Musik   | `get_playlist_rightnow`, `get_channel_playlist`, `get_program_playlist`, `get_episode_playlist`                                                  |
+| Nyheter | `list_news_programs`, `get_latest_news_episodes`                                                                                                 |
+| Trafik  | `get_traffic_messages`, `get_traffic_areas`                                                                                                      |
+| Övrigt  | `search_all`, `get_recently_published`, `get_top_stories`, `list_extra_broadcasts`, `list_live_audio_templates`, `list_ondemand_audio_templates` |
 
 **Resurser:** `sr://api/info`, `sr://channels/all`, `sr://categories/programs`, `sr://audio/quality-guide` – kanal- och kategorilistorna hämtas live så att ID:n alltid stämmer.
 
@@ -299,18 +450,42 @@ Servern har 30 verktyg, 4 resurser och 6 färdiga prompts. Alla verktyg är skri
 - **Kompakta svar:** bildlänkar och andra sidofält rensas bort för att spara plats i assistentens kontext. Sätt `SR_FULL_RESPONSES=true` om du vill ha API:ets fullständiga svar.
 - **Cache:** svar cachas i minnet enligt API:ets egna cachetider (10 sekunder till 10 minuter).
 
-### Miljövariabler
+### Inställningar
 
-| Variabel            | Standard    | Beskrivning                                                        |
-| ------------------- | ----------- | ------------------------------------------------------------------ |
-| `SR_API_TIMEOUT_MS` | `10000`     | Tidsgräns per anrop till SR:s API (ms)                             |
-| `SR_FULL_RESPONSES` | `false`     | `true` behåller bildlänkar m.m. i svaren                           |
-| `PORT`              | `3000`      | Endast HTTP-läge: port                                             |
-| `HOST`              | `127.0.0.1` | Endast HTTP-läge: nätverksgränssnitt (`0.0.0.0` vid driftsättning) |
-| `MCP_AUTH_TOKEN`    | –           | Endast HTTP-läge: kräv `Authorization: Bearer <token>`             |
-| `ALLOWED_HOSTS`     | –           | Endast HTTP-läge: tillåtna `Host`-huvuden, kommaseparerade         |
+Servern fungerar utan inställningar. Vid behov kan du ändra beteendet med miljövariabler:
 
-Miljövariabler för lokal användning anges i klientens konfiguration, till exempel `"env": { "SR_FULL_RESPONSES": "true" }`.
+| Variabel            | Standard | Beskrivning                                            |
+| ------------------- | -------- | ------------------------------------------------------ |
+| `SR_API_TIMEOUT_MS` | `10000`  | Tidsgräns per anrop till SR:s API, i millisekunder     |
+| `SR_FULL_RESPONSES` | `false`  | `true` behåller bildlänkar och andra sidofält i svaren |
+
+```bash
+# Claude Code
+claude mcp add --scope user -e SR_FULL_RESPONSES=true sveriges-radio -- npx -y github:isakskogstad/Sveriges.Radio-MCP
+
+# Codex
+codex mcp add sveriges-radio --env SR_FULL_RESPONSES=true -- npx -y github:isakskogstad/Sveriges.Radio-MCP
+```
+
+---
+
+## Felsökning
+
+| Problem                                             | Lösning                                                                                                                                                                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx: command not found` eller servern startar inte | Node.js saknas eller är för gammalt. Kör `node --version` och installera version 22 eller senare.                                                                                                                       |
+| Servern hinner inte starta första gången            | Kör `npx -y github:isakskogstad/Sveriges.Radio-MCP` en gång i terminalen. När raden `Sveriges Radio MCP server running on stdio` visas är servern hämtad – avsluta med Ctrl+C och starta om klienten.                   |
+| Codex: servern saknas i `/mcp`                      | Sätt `startup_timeout_sec = 30` i `~/.codex/config.toml` (se ovan) och starta om Codex.                                                                                                                                 |
+| Claude Code: status `✘ Failed to connect`           | Kör `claude mcp get sveriges-radio` för detaljer. Väntetiden vid start kan höjas med miljövariabeln `MCP_TIMEOUT` (millisekunder).                                                                                      |
+| Claude Code: servern syns inte i ett annat projekt  | Den lades till med räckvidden `local`. Ta bort den och lägg till igen med `--scope user`.                                                                                                                               |
+| Svar med koden `GONE` eller `NOT_FOUND`             | Sveriges Radio har stängt en API-metod eller så finns inte ID:t. Kontrollera ID:t med `search_programs` eller `list_channels`, och [rapportera gärna felet](https://github.com/isakskogstad/Sveriges.Radio-MCP/issues). |
+| Du vill ha senaste versionen                        | npx kan återanvända en cachad kopia. Ta bort mappen `_npx` i npm-cachen (sökvägen visas med `npm config get cache`) och starta om klienten.                                                                             |
+
+Du kan också undersöka servern fristående med MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector npx -y github:isakskogstad/Sveriges.Radio-MCP
+```
 
 ---
 
@@ -330,8 +505,19 @@ MCP_AUTH_TOKEN=välj-en-lång-hemlighet npm run start:http
 Vid driftsättning hos en molntjänst (t.ex. Railway, Render eller Fly.io): använd byggkommandot `npm run build` och startkommandot `npm run start:http`, och sätt `HOST=0.0.0.0` samt `MCP_AUTH_TOKEN`. Anslut sedan klienten till `https://din-domän/mcp`:
 
 ```bash
+# Claude Code
 claude mcp add --transport http sveriges-radio https://din-domän/mcp --header "Authorization: Bearer välj-en-lång-hemlighet"
+
+# Codex (läser hemligheten från miljövariabeln SR_MCP_TOKEN)
+codex mcp add sveriges-radio --url https://din-domän/mcp --bearer-token-env-var SR_MCP_TOKEN
 ```
+
+| Variabel         | Standard    | Beskrivning                                      |
+| ---------------- | ----------- | ------------------------------------------------ |
+| `PORT`           | `3000`      | Port                                             |
+| `HOST`           | `127.0.0.1` | Nätverksgränssnitt (`0.0.0.0` vid driftsättning) |
+| `MCP_AUTH_TOKEN` | –           | Kräv `Authorization: Bearer <token>`             |
+| `ALLOWED_HOSTS`  | –           | Tillåtna `Host`-huvuden, kommaseparerade         |
 
 Utan `MCP_AUTH_TOKEN` är servern öppen för alla som når adressen. Den exponerar bara publik data, men en hemlighet skyddar mot missbruk av din instans.
 
@@ -361,6 +547,41 @@ src/
 ```
 
 Ett schemalagt GitHub Actions-jobb kör `npm run smoke` varje vecka för att upptäcka om Sveriges Radio ändrar eller stänger API-metoder.
+
+---
+
+## Nytt i version 2
+
+Version 2.0.0 är en genomgripande uppdatering där varje verktyg har kontrollerats mot Sveriges Radios riktiga API.
+
+**Rättat**
+
+- Programsöket hittar nu alla cirka 490 program (tidigare bara de 200 första) och söker även i beskrivningar.
+- Avsnittssöket fungerar igen. Sveriges Radio har stängt sitt globala sök, så `search_episodes` söker nu inom ett program i taget.
+- Kanal- och kategorilistorna hämtas live. De tidigare inbyggda listorna innehöll felaktiga ID:n.
+- Verktygen för ljudmallar returnerade alltid tomma listor.
+- Listor över kanaler, tablåer, kategorier och trafikområden visade bara de tio första posterna.
+- "Idag" i tablån räknas i svensk tid i stället för UTC.
+- Tydliga felkoder i stället för "Unknown error".
+
+**Nytt**
+
+- Installation med ett enda kommando, utan att klona repot.
+- Steg-för-steg-guider för Claude Code och Codex, samt felsökningsavsnitt.
+- Tider returneras som ISO 8601 och svaren är ungefär hälften så stora.
+- Enklare egen drift över HTTP med valfri lösenordsskyddad åtkomst.
+- Ett veckovis test mot SR:s API som larmar om metoder ändras eller stängs.
+
+**Ändrat och borttaget**
+
+- Node.js 22 eller senare krävs.
+- `get_program_schedule` och `get_program_broadcasts` är borttagna, eftersom API:et inte längre levererar tablå per program. Använd `get_channel_schedule`.
+- `get_channel_rightnow` kräver `channelId`; `get_all_rightnow` visar alla kanaler.
+- `get_episodes_batch` tar en lista med ID:n i stället för en kommaseparerad sträng.
+- Parametern `format` är borttagen ur alla verktyg.
+- De tidigare HTTP-servrarna (med SSE och sessioner) är ersatta av en enklare.
+
+Fullständig lista finns i [ändringsloggen](CHANGELOG.md).
 
 ---
 
