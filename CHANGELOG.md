@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Public instance at `https://sveriges-radio-mcp.onrender.com/mcp`, documented in the README for Claude Code, Codex, Claude and ChatGPT.
+- HTTP server: MCP requests are also accepted on the root path, so the bare server address works as a connector URL.
 - `render.yaml` blueprint and a "Deploy to Render" button for running a public instance on Render's free plan.
 - HTTP server: optional per-IP rate limiting (`RATE_LIMIT_PER_MINUTE`), `TRUST_PROXY` for running behind a reverse proxy, and an informational `GET /` response.
 

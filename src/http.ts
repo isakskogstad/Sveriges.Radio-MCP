@@ -76,7 +76,8 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok', name: SERVER_NAME, version: SERVER_VERSION });
 });
 
-app.post('/mcp', limiter, requireAuth, async (req, res) => {
+// Also accept MCP requests on the root path, for clients configured with the bare server address
+app.post(['/mcp', '/'], limiter, requireAuth, async (req, res) => {
   const server = createServer();
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on('close', () => {
